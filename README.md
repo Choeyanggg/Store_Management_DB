@@ -1,6 +1,6 @@
-# Store Management Database (`Store_Management_DB`)
+# Bookshop Management Database (`Store_Management_DB`)
 
-A relational database management system built with **MySQL** to handle core store operations, including inventory tracking, customer profiles, order processing, supplier management, and sales analytics.
+A relational database management system built with **MySQL** to model and analyze publishing, catalog management, retail sales, reader ratings, literary awards, and library checkouts for a bookshop ecosystem (`my_bookshop`).
 
 ---
 
@@ -17,7 +17,7 @@ A relational database management system built with **MySQL** to handle core stor
 ---
 
 ## 🔍 Overview
-`Store_Management_DB` models an end-to-end retail/bookstore workflow normalized to **3NF (Third Normal Form)** to eliminate data redundancy and enforce referential integrity across transactions, stock levels, and customer records.
+`Store_Management_DB` organizes a complete publishing and bookshop dataset across **9 normalized relational tables**, connecting authors, book series, publishers, specific book editions (ISBNs), retail sales transactions, awards, reader reviews, and monthly checkout metrics.
 
 ---
 
@@ -25,60 +25,86 @@ A relational database management system built with **MySQL** to handle core stor
 
 ```mermaid
 erDiagram
-    CUSTOMERS ||--o{ ORDERS : places
-    ORDERS ||--|{ ORDER_ITEMS : contains
-    ORDERS ||--o| PAYMENTS : "settled via"
-    PRODUCTS ||--o{ ORDER_ITEMS : "included in"
-    SUPPLIERS ||--o{ PRODUCTS : supplies
+    AUTHOR ||--o{ BOOK : writes
+    SERIES |o--o{ BOOK : groups
+    BOOK ||--o{ EDITION : has
+    PUBLISHER ||--o{ EDITION : publishes
+    EDITION ||--o{ SALES : sold_as
+    BOOK ||--o{ AWARD : wins
+    BOOK ||--o{ RATINGS : receives
+    BOOK ||--o{ CHECKOUTS : borrowed_as
 
-    CUSTOMERS {
-        int customer_id PK
-        varchar full_name
-        varchar email UK
-        varchar phone
-        varchar address
-        datetime created_at
+    AUTHOR {
+        varchar auth_id PK
+        varchar first_name
+        varchar last_name
+        date birthday
+        varchar country_of_residence
+        decimal hrs_writing_per_day
     }
 
-    SUPPLIERS {
-        int supplier_id PK
-        varchar supplier_name
-        varchar contact_email
-        varchar phone
+    SERIES {
+        varchar series_id PK
+        varchar series_name
+        int planned_volumes
+        int book_tour_events
     }
 
-    PRODUCTS {
-        int product_id PK
-        int supplier_id FK
+    BOOK {
+        varchar book_id PK
         varchar title
-        varchar category
-        decimal unit_price
-        int stock_quantity
+        varchar auth_id FK
+        varchar genre
+        varchar series_id FK
+        int volume_number
     }
 
-    ORDERS {
-        int order_id PK
-        int customer_id FK
-        datetime order_date
-        varchar order_status
-        decimal total_amount
+    PUBLISHER {
+        varchar pub_id PK
+        varchar publishing_house
+        varchar city
+        varchar country
+        int marketing_spend
     }
 
-    ORDER_ITEMS {
-        int order_item_id PK
-        int order_id FK
-        int product_id FK
-        int quantity
-        decimal unit_price
+    EDITION {
+        varchar isbn PK
+        varchar book_id FK
+        varchar pub_id FK
+        varchar format
+        date publication_date
+        int pages
+        decimal price
     }
 
-    PAYMENTS {
-        int payment_id PK
-        int order_id FK
-        varchar payment_method
-        varchar payment_status
-        decimal amount_paid
-        datetime paid_at
+    SALES {
+        int sale_id PK
+        date sale_date
+        varchar isbn FK
+        decimal discount
+        varchar item_id
+        varchar order_id
+        char quarter
+    }
+
+    AWARD {
+        int award_id PK
+        varchar book_id FK
+        varchar award_name
+        int year_won
+    }
+
+    RATINGS {
+        int review_id PK
+        varchar book_id
+        int rating
+        int reviewer_id
+    }
+
+    CHECKOUTS {
+        varchar book_id PK
+        int checkout_month PK
+        int number_of_checkouts
     }
 ```
 
@@ -86,22 +112,25 @@ erDiagram
 
 ## 🗂️ Database Schema
 
-| Table Name | Description | Primary Key | Foreign Keys |
+| Table Name | Description | Primary Key(s) | Foreign Key(s) |
 | :--- | :--- | :--- | :--- |
-| **`customers`** | Stores customer contact details, addresses, and registration dates | `customer_id` | — |
-| **`products`** | Tracks item titles, categories, unit prices, and current stock levels | `product_id` | `supplier_id` |
-| **`suppliers`** | Maintains vendor/publisher details and contact records | `supplier_id` | — |
-| **`orders`** | Records customer order headers, order timestamps, and order status | `order_id` | `customer_id` |
-| **`order_items`** | Junction table mapping line-item quantities and unit prices per order | `order_item_id` | `order_id`, `product_id` |
-| **`payments`** | Tracks payment methods, transaction statuses, and amounts paid | `payment_id` | `order_id` |
+| **`AUTHOR`** | Stores author names, birthdates, country of residence, and daily writing hours | `auth_id` | — |
+| **`SERIES`** | Tracks multi-volume book series, planned volume counts, and tour events | `series_id` | — |
+| **`BOOK`** | Core catalog of book titles, genres, and series volume numbers | `book_id` | `auth_id`, `series_id` |
+| **`PUBLISHER`** | Maintains publishing house locations and marketing spend budgets | `pub_id` | — |
+| **`EDITION`** | Maps specific ISBNs to formats (Hardcover, Paperback, etc.), page counts, and prices | `isbn` | `book_id`, `pub_id` |
+| **`SALES`** | Records individual retail transactions, discounts, order IDs, and fiscal quarters | `sale_id` | `isbn` |
+| **`AWARD`** | Logs literary awards won by specific books and the year awarded | `award_id` | `book_id` |
+| **`RATINGS`** | Stores reader review scores (`rating`) linked to books and reviewers | `review_id` | `book_id` |
+| **`CHECKOUTS`** | Tracks monthly library/lending checkout counts per book using a composite key | `book_id`, `checkout_month` | `book_id` |
 
 ---
 
 ## ⚙️ Key Features & SQL Capabilities
-* **Data Integrity & Constraints:** Enforces `PRIMARY KEY`, `FOREIGN KEY` (`ON DELETE` / `ON UPDATE`), `NOT NULL`, `UNIQUE`, and `CHECK` constraints (e.g., non-negative stock and price validation).
-* **Complex Joins & Subqueries:** Multi-table `INNER JOIN` and `LEFT JOIN` queries to reconcile customer orders, product inventory, and supplier fulfillment.
-* **Aggregations & Reporting:** Revenue breakdowns, top-selling products, customer lifetime value (CLV), and low-stock alerts using `GROUP BY`, `HAVING`, and window functions.
-* **Database Objects:** Reusable `VIEW`s for sales summaries, `TRIGGER`s for automatic stock deduction on new orders, and `INDEX`es for query optimization.
+* **Relational Integrity & Composite Keys:** Models 1-to-many and optional relationships across 9 entities, including composite primary keys (`book_id`, `checkout_month`) in `CHECKOUTS` and nullable series mappings in `BOOK`.
+* **Multi-Table Joins:** Connects `AUTHOR` → `BOOK` → `EDITION` → `SALES` and `PUBLISHER` to evaluate revenue, pricing, and royalty/marketing ROI across formats.
+* **Aggregations & Window Functions:** Computes average reader ratings, monthly checkout trends, seasonal quarterly sales performance, and top-performing authors/genres.
+* **Subqueries & Filtering:** Identifies award-winning titles, standalone vs. series books, and discounted vs. full-price sales velocity.
 
 ---
 
@@ -127,39 +156,45 @@ docker start <your-mysql-container-name>
 ```
 
 ### 3. Execute the SQL Script
-1. Open VS Code and connect to your MySQL server via **SQLTools** (or use the MySQL CLI).
+1. Open VS Code and connect to your MySQL instance via **SQLTools**.
 2. Create and select the database:
    ```sql
    CREATE DATABASE IF NOT EXISTS my_bookshop;
    USE my_bookshop;
    ```
-3. Open `online_bookstore_project.sql` and execute the script to build all tables, insert sample records, and run the analytical queries.
+3. Open `online_bookstore_project.sql` and execute the queries to create the schema, load data, and run analytical reports.
 
 ---
 
 ## 📊 Sample Analytical Queries
 
 ```sql
--- 1. Top 5 Best-Selling Products by Revenue
+-- 1. Top Authors by Net Sales Revenue (Accounting for Discounts)
 SELECT 
-    p.product_id,
-    p.title,
-    SUM(oi.quantity) AS total_units_sold,
-    SUM(oi.quantity * oi.unit_price) AS total_revenue
-FROM order_items oi
-JOIN products p ON oi.product_id = p.product_id
-GROUP BY p.product_id, p.title
-ORDER BY total_revenue DESC
-LIMIT 5;
+    a.auth_id,
+    CONCAT(a.first_name, ' ', a.last_name) AS author_name,
+    COUNT(s.sale_id) AS total_units_sold,
+    ROUND(SUM(e.price * (1 - COALESCE(s.discount, 0))), 2) AS net_revenue
+FROM SALES s
+JOIN EDITION e ON s.isbn = e.isbn
+JOIN BOOK b ON e.book_id = b.book_id
+JOIN AUTHOR a ON b.auth_id = a.auth_id
+GROUP BY a.auth_id, author_name
+ORDER BY net_revenue DESC;
 
--- 2. Low-Stock Inventory Alert (Threshold < 10 units)
+-- 2. Average Reader Rating & Total Checkouts for Award-Winning Books
 SELECT 
-    product_id,
-    title,
-    stock_quantity
-FROM products
-WHERE stock_quantity < 10
-ORDER BY stock_quantity ASC;
+    b.title,
+    aw.award_name,
+    aw.year_won,
+    ROUND(AVG(r.rating), 2) AS avg_rating,
+    SUM(c.number_of_checkouts) AS total_checkouts
+FROM AWARD aw
+JOIN BOOK b ON aw.book_id = b.book_id
+LEFT JOIN RATINGS r ON b.book_id = r.book_id
+LEFT JOIN CHECKOUTS c ON b.book_id = c.book_id
+GROUP BY b.book_id, b.title, aw.award_name, aw.year_won
+ORDER BY avg_rating DESC;
 ```
 
 ---
